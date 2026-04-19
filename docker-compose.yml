@@ -1,0 +1,117 @@
+services:
+  mysql:
+    build:
+      context: .
+      dockerfile: docker/mysql/Dockerfile
+    container_name: user-analysis-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root123456}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-user_analysis}
+      MYSQL_USER: ${MYSQL_USER:-analysis}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-analysis123}
+      TZ: Asia/Shanghai
+    ports:
+      - "${MYSQL_HOST_PORT:-3307}:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 25s
+
+  collector:
+    build:
+      context: .
+      dockerfile: docker/collector/Dockerfile
+    container_name: user-analysis-collector
+    restart: unless-stopped
+    environment:
+      SOURCE_LOG_PATH: ${SOURCE_LOG_PATH:-/seed/UserBehavior.csv}
+      TARGET_LOG_PATH: ${TARGET_LOG_PATH:-/data/raw/UserBehavior.csv}
+      COLLECTOR_MODE: ${COLLECTOR_MODE:-watch}
+      COLLECTOR_POLL_SECONDS: ${COLLECTOR_POLL_SECONDS:-30}
+    volumes:
+      - ./UserBehavior.csv:/seed/UserBehavior.csv:ro
+      - raw-data:/data/raw
+
+  processor:
+    build:
+      context: .
+      dockerfile: docker/processor/Dockerfile
+    container_name: user-analysis-processor
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+      collector:
+        condition: service_started
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-mysql+pymysql://analysis:analysis123@mysql:3306/user_analysis?charset=utf8mb4}
+      CSV_PATH: ${CSV_PATH:-/data/raw/UserBehavior.csv}
+      ANALYSIS_START: ${ANALYSIS_START:-2017-11-25}
+      ANALYSIS_END: ${ANALYSIS_END:-2017-12-03}
+      ONLINE_WINDOW_MINUTES: ${ONLINE_WINDOW_MINUTES:-5}
+      CSV_CHUNK_SIZE: ${CSV_CHUNK_SIZE:-200000}
+      PROCESS_INTERVAL_SECONDS: ${PROCESS_INTERVAL_SECONDS:-3600}
+      DB_WAIT_TIMEOUT_SECONDS: ${DB_WAIT_TIMEOUT_SECONDS:-300}
+      FILE_WAIT_TIMEOUT_SECONDS: ${FILE_WAIT_TIMEOUT_SECONDS:-300}
+    volumes:
+      - raw-data:/data/raw:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "from pathlib import Path; raise SystemExit(0 if Path('/tmp/processor-heartbeat.json').exists() else 1)"]
+      interval: 20s
+      timeout: 5s
+      retries: 6
+      start_period: 240s
+
+  api:
+    build:
+      context: .
+      dockerfile: docker/api/Dockerfile
+    container_name: user-analysis-api
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+      processor:
+        condition: service_started
+    environment:
+      APP_NAME: user-analysis-service
+      API_PREFIX: ${API_PREFIX:-/api/v1}
+      CORS_ALLOW_ORIGINS: ${CORS_ALLOW_ORIGINS:-*}
+      DATABASE_URL: ${DATABASE_URL:-mysql+pymysql://analysis:analysis123@mysql:3306/user_analysis?charset=utf8mb4}
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+
+  frontend:
+    build:
+      context: .
+      dockerfile: docker/frontend/Dockerfile
+    container_name: user-analysis-frontend
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    volumes:
+      - ./webfront:/usr/share/nginx/html:ro
+    ports:
+      - "8080:80"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://127.0.0.1/"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  mysql-data:
+  raw-data:

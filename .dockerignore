@@ -1,0 +1,11 @@
+.git
+.idea
+.venv
+.accelerate
+__pycache__
+backend/__pycache__
+bishe.egg-info
+verification.db
+UserBehavior.csv
+*.ipynb
+*.png

@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>电商用户行为分析控制台</title>
+<link rel="stylesheet" href="css/index.css">
+<script src="js/echarts.min.js"></script>
+<script src="js/dashboard.js" defer></script>
+</head>
+<body data-api-origin="">
+<div class="page-backdrop"></div>
+<div class="app-shell">
+    <header class="topbar reveal">
+        <div class="brand-block">
+            <span class="brand-badge">Analytics Console</span>
+            <div class="brand-copy">
+                <h1>电商用户行为分析控制台</h1>
+                <p>围绕浏览、转化、在线活跃和商品热度构建的运营决策工作台</p>
+            </div>
+        </div>
+
+        <nav class="topnav">
+            <a href="#overviewSection">总览</a>
+            <a href="#trendsSection">趋势</a>
+            <a href="#segmentsSection">分群</a>
+            <a href="#rankingSection">排行</a>
+        </nav>
+
+        <div class="topbar-actions">
+            <span id="apiStatus" class="status-pill status-pill--loading">连接 API 中</span>
+            <button id="refreshButton" class="action-button" type="button">刷新数据</button>
+        </div>
+    </header>
+
+    <main class="dashboard">
+        <section class="control-strip section-card reveal">
+            <div class="control-strip__summary">
+                <span class="section-eyebrow">运行概览</span>
+                <h2>最新分析批次</h2>
+                <p id="analysisPeriod">正在加载分析区间与数据源信息...</p>
+            </div>
+
+            <div class="control-strip__filters">
+                <div class="field field--behavior">
+                    <span>商品排行维度</span>
+                    <div id="behaviorFilter" class="filter-pills" role="radiogroup" aria-label="商品排行维度">
+                        <button class="filter-pill is-active" type="button" data-value="pv" aria-pressed="true">浏览量</button>
+                        <button class="filter-pill" type="button" data-value="fav" aria-pressed="false">收藏量</button>
+                        <button class="filter-pill" type="button" data-value="cart" aria-pressed="false">加购量</button>
+                        <button class="filter-pill" type="button" data-value="buy" aria-pressed="false">购买量</button>
+                    </div>
+                </div>
+
+                <div class="field field--limit">
+                    <span>榜单条数</span>
+                    <div class="limit-native">
+                        <span id="limitFilterValue" class="limit-native__value">Top 10</span>
+                        <span class="limit-native__icon" aria-hidden="true"></span>
+                        <select id="limitFilter" class="limit-native__select" aria-label="榜单条数">
+                            <option value="5">Top 5</option>
+                            <option value="10" selected>Top 10</option>
+                            <option value="15">Top 15</option>
+                            <option value="20">Top 20</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="field field--readonly">
+                    <span>最近刷新</span>
+                    <div id="lastUpdatedValue" class="field-value">--</div>
+                </div>
+            </div>
+        </section>
+
+        <section id="overviewSection" class="reveal">
+            <div class="section-heading">
+                <div>
+                    <span class="section-eyebrow">KPI 区</span>
+                    <h2>核心经营指标</h2>
+                </div>
+                <p id="overviewSummary" class="section-hint">等待数据服务返回指标...</p>
+            </div>
+
+            <div class="kpi-grid">
+                <article class="kpi-card kpi-card--blue">
+                    <span class="kpi-label">总浏览次数</span>
+                    <strong id="kpiPv" class="kpi-value">--</strong>
+                    <span class="kpi-foot">页面访问总量</span>
+                </article>
+
+                <article class="kpi-card kpi-card--cyan">
+                    <span class="kpi-label">独立访客数</span>
+                    <strong id="kpiUv" class="kpi-value">--</strong>
+                    <span class="kpi-foot">去重用户规模</span>
+                </article>
+
+                <article class="kpi-card kpi-card--teal">
+                    <span class="kpi-label">收藏次数</span>
+                    <strong id="kpiFav" class="kpi-value">--</strong>
+                    <span class="kpi-foot">商品收藏行为</span>
+                </article>
+
+                <article class="kpi-card kpi-card--amber">
+                    <span class="kpi-label">加购次数</span>
+                    <strong id="kpiCart" class="kpi-value">--</strong>
+                    <span class="kpi-foot">购物车转化动作</span>
+                </article>
+
+                <article class="kpi-card kpi-card--orange">
+                    <span class="kpi-label">购买次数</span>
+                    <strong id="kpiBuy" class="kpi-value">--</strong>
+                    <span class="kpi-foot">成交订单行为</span>
+                </article>
+
+                <article class="kpi-card kpi-card--slate">
+                    <span class="kpi-label">实时在线用户</span>
+                    <strong id="kpiOnline" class="kpi-value">--</strong>
+                    <span id="onlineFootnote" class="kpi-foot">最近时间窗活跃用户</span>
+                </article>
+            </div>
+
+            <div class="metric-ribbon section-card">
+                <div class="metric-ribbon__item">
+                    <span>支付转化率</span>
+                    <strong id="paymentRate">--</strong>
+                </div>
+                <div class="metric-ribbon__item">
+                    <span>人均浏览次数</span>
+                    <strong id="avgPvPerUser">--</strong>
+                </div>
+                <div class="metric-ribbon__item">
+                    <span>人均购买次数</span>
+                    <strong id="avgBuyPerUser">--</strong>
+                </div>
+                <div class="metric-ribbon__item">
+                    <span>分析批次 ID</span>
+                    <strong id="runIdValue">--</strong>
+                </div>
+                <div class="metric-ribbon__item">
+                    <span>数据源文件</span>
+                    <strong id="sourceFileValue">--</strong>
+                </div>
+            </div>
+        </section>
+
+        <section id="trendsSection" class="panel-grid reveal">
+            <article class="panel panel--wide">
+                <div class="panel-head">
+                    <div>
+                        <span class="section-eyebrow">核心趋势区</span>
+                        <h3>每日流量与成交趋势</h3>
+                    </div>
+                    <p id="dailyTrendSummary">按天观察浏览、访客、购买和支付转化率的变化节奏</p>
+                </div>
+                <div id="dailyTrendChart" class="chart chart--xl"></div>
+            </article>
+
+            <article class="panel">
+                <div class="panel-head">
+                    <div>
+                        <span class="section-eyebrow">在线监控</span>
+                        <h3>在线用户趋势</h3>
+                    </div>
+                    <p>按分钟回放最近时间窗的活跃用户数</p>
+                </div>
+                <div id="onlineTrendChart" class="chart chart--md"></div>
+                <div class="panel-stat">
+                    <span>最近快照</span>
+                    <strong id="onlineLatestTime">--</strong>
+                </div>
+            </article>
+
+            <article id="hourlySection" class="panel panel--wide">
+                <div class="panel-head">
+                    <div>
+                        <span class="section-eyebrow">小时模式</span>
+                        <h3>小时级访问热力</h3>
+                    </div>
+                    <p>识别流量高峰与成交高峰的错位情况</p>
+                </div>
+                <div id="hourlyTrendChart" class="chart chart--lg"></div>
+            </article>
+
+            <article id="segmentsSection" class="panel">
+                <div class="panel-head">
+                    <div>
+                        <span class="section-eyebrow">分群洞察区</span>
+                        <h3>用户分群与价值洞察</h3>
+                    </div>
+                    <p>基于 RFM 汇总结果，观察用户价值结构与活跃程度</p>
+                </div>
+
+                <div class="segment-layout">
+                    <div id="segmentChart" class="chart chart--segment"></div>
+                    <div id="segmentList" class="segment-list"></div>
+                </div>
+            </article>
+        </section>
+
+        <section id="rankingSection" class="panel panel--table reveal">
+            <div class="panel-head panel-head--table">
+                <div>
+                    <span class="section-eyebrow">商品排行区</span>
+                    <h3 id="rankingTitle">商品热度排行</h3>
+                </div>
+                <p id="rankingSummary">按所选行为维度展示商品热度，并同时给出完整行为结构</p>
+            </div>
+
+            <div class="table-shell">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>排名</th>
+                            <th>商品 ID</th>
+                            <th>类目 ID</th>
+                            <th id="metricColumnTitle">当前指标</th>
+                            <th>浏览</th>
+                            <th>收藏</th>
+                            <th>加购</th>
+                            <th>购买</th>
+                            <th>最后活跃时间</th>
+                        </tr>
+                    </thead>
+                    <tbody id="rankingTableBody">
+                        <tr>
+                            <td colspan="9" class="table-empty">正在加载商品排行数据...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <div id="dashboardNotice" class="dashboard-notice" hidden></div>
+    </main>
+</div>
+</body>
+</html>
