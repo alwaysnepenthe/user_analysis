@@ -1,0 +1,16 @@
+Metadata-Version: 2.4
+Name: bishe
+Version: 0.1.0
+Requires-Python: >=3.13
+Requires-Dist: cryptography>=44.0.2
+Requires-Dist: fastapi>=0.115.12
+Requires-Dist: ipykernel>=7.2.0
+Requires-Dist: matplotlib>=3.10.8
+Requires-Dist: pandas>=3.0.2
+Requires-Dist: pymysql>=1.1.1
+Requires-Dist: pyecharts>=2.1.0
+Requires-Dist: scikit-learn>=1.8.0
+Requires-Dist: seaborn>=0.13.2
+Requires-Dist: sqlalchemy>=2.0.40
+Requires-Dist: squarify>=0.4.4
+Requires-Dist: uvicorn>=0.34.2

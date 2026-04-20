@@ -9,6 +9,13 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from .decision_support import (
+    SEGMENT_LABELS as DECISION_SEGMENT_LABELS,
+    build_funnel_decision,
+    build_item_opportunity_decision,
+    build_user_operation_decision,
+)
+
 
 COLUMN_NAMES = ["user_id", "item_id", "item_category_id", "behavior_type", "timestamp"]
 VALID_BEHAVIORS = {"pv", "fav", "cart", "buy"}
@@ -18,6 +25,9 @@ SEGMENT_LABELS = {
     212: "重要发展客户",
     112: "重要挽留客户",
 }
+
+
+SEGMENT_LABELS = DECISION_SEGMENT_LABELS
 
 
 @dataclass
@@ -80,6 +90,11 @@ class AnalysisResult:
     item_metrics: list[dict[str, Any]]
     online_user_snapshots: list[dict[str, Any]]
     user_segments: list[dict[str, Any]]
+    decision_funnel_steps: list[dict[str, Any]]
+    decision_item_opportunities: list[dict[str, Any]]
+    decision_item_opportunity_examples: list[dict[str, Any]]
+    decision_user_operations: list[dict[str, Any]]
+    decision_insights: list[dict[str, Any]]
 
 
 class CsvAnalyticsProcessor:
@@ -112,17 +127,36 @@ class CsvAnalyticsProcessor:
         for chunk in self._iter_clean_chunks():
             self._consume_chunk(chunk)
 
+        overview = self._build_overview()
+        daily_metrics = self._build_date_metrics()
+        hourly_metrics = self._build_hourly_metrics()
+        item_metrics = self._build_item_metrics()
+        online_user_snapshots = self._build_online_snapshots()
+        user_segments = self._build_user_segments()
+        decision_funnel_steps, funnel_insight = build_funnel_decision(overview)
+        (
+            decision_item_opportunities,
+            decision_item_opportunity_examples,
+            item_opportunity_insight,
+        ) = build_item_opportunity_decision(item_metrics)
+        decision_user_operations, user_operation_insight = build_user_operation_decision(user_segments)
+
         return AnalysisResult(
             source_file=self.csv_path.name,
             analysis_start=self.analysis_start.date(),
             analysis_end=self.analysis_end.date(),
             online_window_minutes=self.online_window_minutes,
-            overview=self._build_overview(),
-            daily_metrics=self._build_date_metrics(),
-            hourly_metrics=self._build_hourly_metrics(),
-            item_metrics=self._build_item_metrics(),
-            online_user_snapshots=self._build_online_snapshots(),
-            user_segments=self._build_user_segments(),
+            overview=overview,
+            daily_metrics=daily_metrics,
+            hourly_metrics=hourly_metrics,
+            item_metrics=item_metrics,
+            online_user_snapshots=online_user_snapshots,
+            user_segments=user_segments,
+            decision_funnel_steps=decision_funnel_steps,
+            decision_item_opportunities=decision_item_opportunities,
+            decision_item_opportunity_examples=decision_item_opportunity_examples,
+            decision_user_operations=decision_user_operations,
+            decision_insights=[funnel_insight, item_opportunity_insight, user_operation_insight],
         )
 
     def _iter_clean_chunks(self):

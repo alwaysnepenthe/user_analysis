@@ -766,7 +766,8 @@ body[data-active-page="user"] .field--readonly {
 }
 
 .panel-grid--sales,
-.panel-grid--user {
+.panel-grid--user,
+.panel-grid--decision {
     align-items: stretch;
 }
 
@@ -840,6 +841,311 @@ body[data-active-page="user"] .field--readonly {
     background: transparent;
 }
 
+#funnelSection,
+#itemOpportunitySection {
+    grid-column: span 6;
+    display: flex;
+    flex-direction: column;
+    align-self: stretch;
+    height: 100%;
+}
+
+.chart--funnel {
+    flex: 1 1 320px;
+    height: auto;
+    min-height: 320px;
+}
+
+.decision-metric-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 16px;
+}
+
+.decision-metric {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 132px;
+    padding: 16px 18px;
+    border: 1px solid rgba(40, 120, 255, 0.08);
+    border-radius: var(--radius-md);
+    background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(241, 246, 251, 0.9));
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.78),
+        0 10px 20px rgba(22, 48, 71, 0.05);
+}
+
+.decision-metric--placeholder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 108px;
+    color: var(--text-faint);
+    font-size: 13px;
+    line-height: 1.7;
+    text-align: center;
+}
+
+.decision-metric__label {
+    color: var(--text-soft);
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.decision-metric__value {
+    color: var(--text);
+    font-family: "DIN Numeric", "Avenir Next", sans-serif;
+    font-size: 24px;
+    line-height: 1.1;
+}
+
+.decision-metric__meta {
+    color: var(--text-faint);
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.opportunity-grid,
+.user-operation-grid {
+    display: grid;
+    gap: 14px;
+    margin-top: 2px;
+}
+
+.opportunity-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    flex: 1 1 auto;
+    align-content: stretch;
+    grid-auto-rows: 1fr;
+}
+
+#itemOpportunitySection .decision-card,
+#itemOpportunitySection .decision-card--placeholder {
+    height: 100%;
+}
+
+.user-operation-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.decision-card,
+.operation-card {
+    --decision-accent: var(--blue);
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-height: 236px;
+    padding: 18px;
+    border: 1px solid rgba(40, 120, 255, 0.08);
+    border-radius: var(--radius-lg);
+    background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(241, 246, 251, 0.9));
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.8),
+        0 12px 22px rgba(22, 48, 71, 0.05);
+}
+
+.decision-card::before,
+.operation-card::before {
+    content: "";
+    position: absolute;
+    top: 14px;
+    right: 16px;
+    width: 54px;
+    height: 54px;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--decision-accent) 14%, transparent);
+    pointer-events: none;
+}
+
+.decision-card--hot {
+    --decision-accent: var(--blue);
+}
+
+.decision-card--potential {
+    --decision-accent: var(--teal);
+}
+
+.decision-card--low_conversion {
+    --decision-accent: var(--orange);
+}
+
+.decision-card--sleeping {
+    --decision-accent: var(--slate);
+}
+
+.decision-card--placeholder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 220px;
+    color: var(--text-faint);
+    font-size: 13px;
+    line-height: 1.7;
+    text-align: center;
+}
+
+.decision-card__head,
+.operation-card__head {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 14px;
+}
+
+.decision-card__badge,
+.operation-card__badge {
+    display: inline-flex;
+    align-items: center;
+    min-height: 28px;
+    padding: 0 12px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--decision-accent) 12%, white);
+    color: var(--decision-accent);
+    font-size: 12px;
+    font-weight: 800;
+}
+
+.decision-card__description,
+.operation-card__description {
+    margin: 10px 0 0;
+    color: var(--text-soft);
+    font-size: 12px;
+    line-height: 1.7;
+}
+
+.decision-card__count,
+.operation-card__count {
+    position: relative;
+    z-index: 1;
+    color: var(--text);
+    font-family: "DIN Numeric", "Avenir Next", sans-serif;
+    font-size: 28px;
+    line-height: 1;
+}
+
+.decision-card__metrics,
+.operation-card__metrics {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    gap: 10px;
+}
+
+.decision-card__metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.operation-card__metrics {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.decision-card__metric,
+.operation-card__metric {
+    padding: 12px 12px 10px;
+    border-radius: 14px;
+    background: rgba(245, 249, 253, 0.9);
+}
+
+.decision-card__metric span,
+.operation-card__metric span {
+    display: block;
+    color: var(--text-faint);
+    font-size: 10px;
+    font-weight: 800;
+}
+
+.operation-card__metric span {
+    white-space: nowrap;
+    line-height: 1.2;
+}
+
+.decision-card__metric strong,
+.operation-card__metric strong {
+    display: block;
+    margin-top: 6px;
+    color: var(--text);
+    font-family: "DIN Numeric", "Avenir Next", sans-serif;
+    font-size: 15px;
+}
+
+.decision-card__items {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.decision-chip {
+    display: inline-flex;
+    align-items: center;
+    min-height: 30px;
+    padding: 0 10px;
+    border: 1px solid rgba(40, 120, 255, 0.08);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.88);
+    color: var(--text-soft);
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.decision-chip--muted {
+    color: var(--text-faint);
+}
+
+.decision-card__action,
+.operation-card__action {
+    position: relative;
+    z-index: 1;
+    margin: auto 0 0;
+    padding-top: 14px;
+    border-top: 1px solid rgba(22, 48, 71, 0.06);
+    color: var(--text);
+    font-size: 12px;
+    line-height: 1.7;
+}
+
+.operation-card--high_value {
+    --decision-accent: var(--blue);
+}
+
+.operation-card--to_activate {
+    --decision-accent: var(--teal);
+}
+
+.operation-card--churn_risk {
+    --decision-accent: var(--orange);
+}
+
+.operation-card--repurchase_potential {
+    --decision-accent: var(--cyan);
+}
+
+.operation-card__titleblock {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.operation-card__priority {
+    display: inline-flex;
+    align-items: center;
+    color: var(--text-faint);
+    font-size: 11px;
+    font-weight: 800;
+}
+
 #dailySection,
 #conversionSection,
 #onlineSection,
@@ -848,6 +1154,11 @@ body[data-active-page="user"] .field--readonly {
     display: flex;
     flex-direction: column;
     align-self: stretch;
+}
+
+#dailySection,
+#conversionSection {
+    height: 100%;
 }
 
 #dailySection {
@@ -860,7 +1171,8 @@ body[data-active-page="user"] .field--readonly {
 
 #dailySection .chart--xl,
 #conversionSection .chart--conversion {
-    height: 336px;
+    flex: 1 1 336px;
+    height: auto;
     min-height: 336px;
 }
 
@@ -1117,6 +1429,11 @@ body[data-active-page="user"] .field--readonly {
         0 12px 24px rgba(22, 48, 71, 0.06);
 }
 
+.insight-shell.is-collapsed {
+    padding-top: 14px;
+    padding-bottom: 14px;
+}
+
 .insight-shell--panel {
     margin-top: 16px;
 }
@@ -1253,8 +1570,15 @@ body[data-active-page="user"] .field--readonly {
         grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 
+    .decision-metric-grid,
+    .user-operation-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
     #dailySection,
     #conversionSection,
+    #funnelSection,
+    #itemOpportunitySection,
     #onlineSection,
     #segmentsSection {
         grid-column: span 6;
@@ -1303,10 +1627,18 @@ body[data-active-page="user"] .field--readonly {
 
     #dailySection,
     #conversionSection,
+    #funnelSection,
+    #itemOpportunitySection,
     #onlineSection,
     #hourlySection,
     #segmentsSection {
         grid-column: span 1;
+    }
+
+    .decision-metric-grid,
+    .opportunity-grid,
+    .user-operation-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
     body[data-active-page="user"] .control-strip__filters {
@@ -1400,6 +1732,9 @@ body[data-active-page="user"] .field--readonly {
         grid-template-columns: 1fr;
     }
 
+    .decision-metric-grid,
+    .opportunity-grid,
+    .user-operation-grid,
     .segment-list {
         grid-template-columns: 1fr;
     }

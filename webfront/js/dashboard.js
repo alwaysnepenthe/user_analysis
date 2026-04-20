@@ -32,6 +32,7 @@ document.addEventListener("DOMContentLoaded", () => {
 function initCharts() {
     state.charts.daily = echarts.init(document.getElementById("dailyTrendChart"));
     state.charts.dailyConversion = echarts.init(document.getElementById("dailyConversionChart"));
+    state.charts.funnel = echarts.init(document.getElementById("funnelChart"));
     state.charts.hourly = echarts.init(document.getElementById("hourlyTrendChart"));
     state.charts.online = echarts.init(document.getElementById("onlineTrendChart"));
     state.charts.segment = echarts.init(document.getElementById("segmentChart"));
@@ -40,39 +41,51 @@ function initCharts() {
 function bindEvents() {
     const limitFilter = document.getElementById("limitFilter");
     const topnav = document.querySelector(".topnav");
+    const refreshButton = document.getElementById("refreshButton");
+    const behaviorFilter = document.getElementById("behaviorFilter");
 
-    document.getElementById("refreshButton").addEventListener("click", () => loadDashboard(true));
+    if (refreshButton) {
+        refreshButton.addEventListener("click", () => loadDashboard(true));
+    }
+
     document.addEventListener("click", handleInsightToggleClick);
+
     if (topnav) {
         topnav.addEventListener("click", handlePageSwitchClick);
     }
-    document.getElementById("behaviorFilter").addEventListener("click", (event) => {
-        const button = event.target.closest(".filter-pill");
-        if (!button) {
-            return;
-        }
 
-        const nextValue = button.dataset.value;
-        if (!nextValue || nextValue === state.behaviorType) {
-            return;
-        }
+    if (behaviorFilter) {
+        behaviorFilter.addEventListener("click", (event) => {
+            const button = event.target.closest(".filter-pill");
+            if (!button) {
+                return;
+            }
 
-        state.behaviorType = nextValue;
-        syncBehaviorFilter();
-        renderRankingHeading();
-        loadRanking();
-    });
-    limitFilter.addEventListener("change", (event) => {
-        const nextValue = Number(event.target.value);
-        if (!nextValue || nextValue === state.limit) {
+            const nextValue = button.dataset.value;
+            if (!nextValue || nextValue === state.behaviorType) {
+                return;
+            }
+
+            state.behaviorType = nextValue;
+            syncBehaviorFilter();
+            renderRankingHeading();
+            loadRanking();
+        });
+    }
+
+    if (limitFilter) {
+        limitFilter.addEventListener("change", (event) => {
+            const nextValue = Number(event.target.value);
+            if (!nextValue || nextValue === state.limit) {
+                syncLimitSelect();
+                return;
+            }
+
+            state.limit = nextValue;
             syncLimitSelect();
-            return;
-        }
-
-        state.limit = nextValue;
-        syncLimitSelect();
-        loadRanking();
-    });
+            loadRanking();
+        });
+    }
 
     syncBehaviorFilter();
     syncLimitSelect();
@@ -96,8 +109,8 @@ function handlePageSwitchClick(event) {
 
 function setActivePage(page, options = {}) {
     const { resizeCharts: shouldResize = false } = options;
-    const pages = document.querySelectorAll(".dashboard-page");
     const nextPage = page === "user" ? "user" : "sales";
+    const pages = document.querySelectorAll(".dashboard-page");
 
     state.activePage = nextPage;
     document.body.dataset.activePage = nextPage;
@@ -126,7 +139,11 @@ function syncPageSwitchButtons() {
 }
 
 function resizeCharts() {
-    Object.values(state.charts).forEach((chart) => chart && chart.resize());
+    Object.values(state.charts).forEach((chart) => {
+        if (chart) {
+            chart.resize();
+        }
+    });
 }
 
 function initTermTooltip() {
@@ -275,13 +292,19 @@ async function loadDashboard(forceRefresh = false) {
         renderOnlineChart(onlineTimeline);
         renderSegments(segments);
         renderInsightLoadingState();
-        await loadRanking({ refreshInsights: false });
-        await loadInsights();
+        renderDecisionLoadingState();
+
+        await Promise.all([
+            loadRanking({ refreshInsights: false }),
+            loadInsights(),
+            loadDecisionDashboard(),
+        ]);
+
         updateLastUpdated(overview.completed_at || new Date().toISOString());
         updateStatus("success", "数据已同步");
     } catch (error) {
         console.error(error);
-        const message = error.message || "数据加载失败，请确认 api 容器已启动且 processor 已完成首轮分析。";
+        const message = error.message || "数据加载失败，请确认 API 容器已经启动且处理流程已经完成首轮分析。";
         if (message.includes("No analysis data available") || message.includes("No online user snapshot available")) {
             updateStatus("loading", "等待首轮分析完成");
             showNotice("处理程序正在生成首轮分析结果，页面会在 15 秒后自动重试。");
@@ -393,14 +416,33 @@ async function loadInsights() {
     }
 }
 
+async function loadDecisionDashboard() {
+    try {
+        const payload = await apiGet("/decisions/dashboard");
+        renderFunnelModule(payload && payload.funnel);
+        renderItemOpportunityModule(payload && payload.item_opportunity);
+        renderUserOperationModule(payload && payload.user_operation);
+        requestAnimationFrame(() => {
+            resizeCharts();
+            window.setTimeout(resizeCharts, 120);
+        });
+    } catch (error) {
+        console.warn("failed to load decisions", error);
+        renderDecisionErrorState();
+    }
+}
+
 function renderInsightLoadingState() {
     const loadingCopy = {
         overviewInsight: "正在加载核心指标解析...",
         dailyInsight: "正在加载每日趋势解析...",
         dailyConversionInsight: "正在加载转化分析解析...",
+        funnelInsight: "正在加载转化漏斗解析...",
+        itemOpportunityInsight: "正在加载商品机会解析...",
         hourlyInsight: "正在加载小时趋势解析...",
         onlineInsight: "正在加载在线活跃解析...",
         segmentsInsight: "正在加载分群解析...",
+        userOperationInsight: "正在加载用户运营解析...",
         rankingInsight: "正在加载商品榜单解析...",
     };
 
@@ -418,11 +460,55 @@ function renderInsightErrorState() {
         "overviewInsight",
         "dailyInsight",
         "dailyConversionInsight",
+        "funnelInsight",
+        "itemOpportunityInsight",
         "hourlyInsight",
         "onlineInsight",
         "segmentsInsight",
+        "userOperationInsight",
         "rankingInsight",
     ].forEach((id) => renderInsight(id, null, message));
+}
+
+function renderDecisionLoadingState() {
+    const funnelMetrics = document.getElementById("funnelMetrics");
+    const itemOpportunityBoard = document.getElementById("itemOpportunityBoard");
+    const userOperationBoard = document.getElementById("userOperationBoard");
+
+    if (funnelMetrics) {
+        funnelMetrics.innerHTML = `<div class="decision-metric decision-metric--placeholder">正在加载转化漏斗数据...</div>`;
+    }
+
+    if (itemOpportunityBoard) {
+        itemOpportunityBoard.innerHTML = `<div class="decision-card decision-card--placeholder">正在加载商品机会分析...</div>`;
+    }
+
+    if (userOperationBoard) {
+        userOperationBoard.innerHTML = `<div class="decision-card decision-card--placeholder">正在加载用户运营分析...</div>`;
+    }
+}
+
+function renderDecisionErrorState() {
+    const funnelMetrics = document.getElementById("funnelMetrics");
+    const itemOpportunityBoard = document.getElementById("itemOpportunityBoard");
+    const userOperationBoard = document.getElementById("userOperationBoard");
+
+    if (funnelMetrics) {
+        funnelMetrics.innerHTML = `<div class="decision-metric decision-metric--placeholder">暂时无法加载转化漏斗数据</div>`;
+    }
+
+    if (itemOpportunityBoard) {
+        itemOpportunityBoard.innerHTML = `<div class="decision-card decision-card--placeholder">暂时无法加载商品机会分析</div>`;
+    }
+
+    if (userOperationBoard) {
+        userOperationBoard.innerHTML = `<div class="decision-card decision-card--placeholder">暂时无法加载用户运营分析</div>`;
+    }
+
+    renderFunnelChart([]);
+    renderInsight("funnelInsight", null, "暂时无法生成转化漏斗解析。");
+    renderInsight("itemOpportunityInsight", null, "暂时无法生成商品机会解析。");
+    renderInsight("userOperationInsight", null, "暂时无法生成用户运营解析。");
 }
 
 function renderOverview(overview, onlineLatest) {
@@ -462,11 +548,13 @@ function renderInsight(containerId, insight, fallbackText = "当前暂无可展�
     }
 
     if (!insight || !Array.isArray(insight.sections) || !insight.sections.length) {
+        container.classList.remove("is-collapsed");
         container.innerHTML = `<div class="insight-shell__loading">${escapeHtml(fallbackText)}</div>`;
         return;
     }
 
     const isCollapsed = Boolean(state.insightCollapsed[containerId]);
+    container.classList.toggle("is-collapsed", isCollapsed);
 
     container.innerHTML = `
         <div class="insight-block${isCollapsed ? " is-collapsed" : ""}">
@@ -486,7 +574,7 @@ function renderInsight(containerId, insight, fallbackText = "当前暂无可展�
             <div class="insight-block__summary">
                 ${insight.sections.map((section) => `
                     <div class="insight-block__line">
-                        <strong class="insight-block__segment-label">${escapeHtml(section.label || "")}：</strong>
+                        <strong class="insight-block__segment-label">${escapeHtml(section.label || "")}</strong>
                         <span class="insight-block__segment-text">${escapeHtml(section.text || "")}</span>
                     </div>
                 `).join("")}
@@ -508,9 +596,15 @@ function applyInsightCollapseState(containerId) {
     }
 
     const isCollapsed = Boolean(state.insightCollapsed[containerId]);
+    container.classList.toggle("is-collapsed", isCollapsed);
     block.classList.toggle("is-collapsed", isCollapsed);
     toggle.textContent = isCollapsed ? "展开解析" : "收起解析";
     toggle.setAttribute("aria-expanded", String(!isCollapsed));
+
+    requestAnimationFrame(() => {
+        resizeCharts();
+        window.setTimeout(resizeCharts, 120);
+    });
 }
 
 function renderDailyChart(rows) {
@@ -622,6 +716,95 @@ function renderDailyConversionChart(rows) {
             },
         ],
     });
+}
+
+function renderFunnelModule(payload) {
+    const steps = payload && Array.isArray(payload.steps) ? payload.steps : [];
+    const funnelMetrics = document.getElementById("funnelMetrics");
+
+    renderFunnelChart(steps);
+
+    if (funnelMetrics) {
+        if (!steps.length) {
+            funnelMetrics.innerHTML = `<div class="decision-metric decision-metric--placeholder">当前暂无转化漏斗数据</div>`;
+        } else {
+            funnelMetrics.innerHTML = steps.map((step, index) => `
+                <article class="decision-metric">
+                    <span class="decision-metric__label">${escapeHtml(step.label)}</span>
+                    <strong class="decision-metric__value">${formatInteger(step.value)}</strong>
+                    <span class="decision-metric__meta">${index === 0 ? "流量入口" : `上一步承接 ${formatPercent(step.from_previous_rate)}`}</span>
+                    <span class="decision-metric__meta">${index === 0 ? "累计留存 100.00%" : `从浏览累计 ${formatPercent(step.from_start_rate)}`}</span>
+                </article>
+            `).join("");
+        }
+    }
+
+    renderInsight("funnelInsight", payload && payload.insight, "当前暂无转化漏斗解析。");
+}
+
+function renderFunnelChart(steps) {
+    if (!steps.length) {
+        state.charts.funnel.setOption({
+            title: {
+                text: "暂无漏斗数据",
+                left: "center",
+                top: "middle",
+                textStyle: { color: "#7f95a8", fontSize: 15, fontWeight: 600 },
+            },
+            tooltip: {},
+            series: [],
+        }, true);
+        return;
+    }
+
+    state.charts.funnel.setOption({
+        color: [chartPalette[0], chartPalette[1], chartPalette[2], chartPalette[3]],
+        animationDuration: 700,
+        tooltip: {
+            trigger: "item",
+            formatter: ({ name, value, data }) => {
+                const lines = [
+                    `${name}: ${formatInteger(value)}`,
+                    `从浏览累计 ${formatPercent(data.fromStartRate)}`,
+                ];
+                if (data.fromPreviousRate !== null) {
+                    lines.push(`上一步承接 ${formatPercent(data.fromPreviousRate)}`);
+                }
+                return lines.join("<br>");
+            },
+        },
+        series: [
+            {
+                type: "funnel",
+                left: "10%",
+                top: 18,
+                bottom: 18,
+                width: "80%",
+                minSize: "18%",
+                maxSize: "100%",
+                sort: "descending",
+                gap: 6,
+                label: {
+                    show: true,
+                    position: "inside",
+                    formatter: ({ name, value }) => `${name}\n${formatInteger(value)}`,
+                    color: "#fff",
+                    fontWeight: 700,
+                },
+                itemStyle: {
+                    borderColor: "#fff",
+                    borderWidth: 2,
+                    borderRadius: 8,
+                },
+                data: steps.map((step) => ({
+                    name: step.label,
+                    value: step.value,
+                    fromStartRate: step.from_start_rate,
+                    fromPreviousRate: step.key === "pv" ? null : step.from_previous_rate,
+                })),
+            },
+        ],
+    }, true);
 }
 
 function renderHourlyChart(rows) {
@@ -758,6 +941,10 @@ function renderSegments(rows) {
     });
 
     const segmentList = document.getElementById("segmentList");
+    if (!segmentList) {
+        return;
+    }
+
     segmentList.innerHTML = rows.map((row) => `
         <article class="segment-item">
             <div class="segment-item__head">
@@ -781,10 +968,106 @@ function renderSegments(rows) {
     `).join("");
 }
 
+function renderItemOpportunityModule(payload) {
+    const board = document.getElementById("itemOpportunityBoard");
+    const categories = payload && Array.isArray(payload.categories) ? payload.categories : [];
+    const totalOpportunityItems = categories.reduce(
+        (sum, category) => sum + Number(category && category.item_count ? category.item_count : 0),
+        0,
+    );
+
+    if (board) {
+        if (!categories.length) {
+            board.innerHTML = `<div class="decision-card decision-card--placeholder">当前暂无商品机会分析</div>`;
+        } else {
+            board.innerHTML = categories.map((category) => `
+                <article class="decision-card decision-card--${escapeHtml(category.key)}">
+                    <div class="decision-card__head">
+                        <div>
+                            <span class="decision-card__badge">${escapeHtml(category.label)}</span>
+                            <p class="decision-card__description">${escapeHtml(category.description || "")}</p>
+                        </div>
+                        <strong class="decision-card__count">${formatInteger(category.item_count)}</strong>
+                    </div>
+                    <div class="decision-card__metrics">
+                        <div class="decision-card__metric">
+                            <span>商品数</span>
+                            <strong>${formatInteger(category.item_count)}</strong>
+                        </div>
+                        <div class="decision-card__metric">
+                            <span>平均转化率</span>
+                            <strong>${formatPercent(
+                                totalOpportunityItems
+                                    ? Number(category.item_count || 0) / totalOpportunityItems * 100
+                                    : Number(category.item_share || 0)
+                            )}</strong>
+                        </div>
+                    </div>
+                    <div class="decision-card__items">
+                        ${(category.items || []).length ? category.items.map((item) => `
+                            <span class="decision-chip">
+                                商品ID ${formatInteger(item.item_id)}
+                            </span>
+                        `).join("") : '<span class="decision-chip decision-chip--muted">暂无代表商品</span>'}
+                    </div>
+                    <p class="decision-card__action">${escapeHtml(category.action_hint || "")}</p>
+                </article>
+            `).join("");
+
+            board.querySelectorAll(".decision-card__metrics .decision-card__metric:nth-child(2) span").forEach((label) => {
+                label.textContent = "商品占比";
+            });
+        }
+    }
+
+    renderInsight("itemOpportunityInsight", payload && payload.insight, "当前暂无商品机会解析。");
+}
+
+function renderUserOperationModule(payload) {
+    const board = document.getElementById("userOperationBoard");
+    const groups = payload && Array.isArray(payload.groups) ? payload.groups : [];
+
+    if (board) {
+        if (!groups.length) {
+            board.innerHTML = `<div class="decision-card decision-card--placeholder">当前暂无用户运营分析</div>`;
+        } else {
+            board.innerHTML = groups.map((group) => `
+                <article class="operation-card operation-card--${escapeHtml(group.key)}">
+                    <div class="operation-card__head">
+                        <div class="operation-card__titleblock">
+                            <span class="operation-card__badge">${escapeHtml(group.label)}</span>
+                            <span class="operation-card__priority">优先级 ${escapeHtml(group.priority || "--")}</span>
+                        </div>
+                        <strong class="operation-card__count">${formatInteger(group.user_count)}</strong>
+                    </div>
+                    <div class="operation-card__metrics">
+                        <div class="operation-card__metric">
+                            <span>人群占比</span>
+                            <strong>${formatPercent(group.user_share)}</strong>
+                        </div>
+                        <div class="operation-card__metric">
+                            <span>平均最近消费天数</span>
+                            <strong>${formatDecimal(group.avg_recency_days)}</strong>
+                        </div>
+                        <div class="operation-card__metric">
+                            <span>平均购买频次</span>
+                            <strong>${formatDecimal(group.avg_frequency)}</strong>
+                        </div>
+                    </div>
+                    <p class="operation-card__description">${escapeHtml(group.description || "")}</p>
+                    <p class="operation-card__action">${escapeHtml(group.action_hint || "")}</p>
+                </article>
+            `).join("");
+        }
+    }
+
+    renderInsight("userOperationInsight", payload && payload.insight, "当前暂无用户运营解析。");
+}
+
 function renderRankingHeading() {
-    const label = behaviorLabels[state.behaviorType];
+    const label = behaviorLabels[state.behaviorType] || "指标";
     setText("rankingTitle", `商品 ${label}排行`);
-    setText("rankingSummary", `当前按 ${label} 排序，展示 Top ${state.limit} 商品的完整行为结构`);
+    setText("rankingSummary", `当前按 ${label} 排序，展示 Top ${state.limit} 商品的完整行为结果`);
     setText("metricColumnTitle", `当前指标 · ${label}`);
 }
 
@@ -829,6 +1112,10 @@ function getGlossaryTerm(termKey) {
 
 function renderRankingTable(rows) {
     const tbody = document.getElementById("rankingTableBody");
+    if (!tbody) {
+        return;
+    }
+
     if (!rows.length) {
         tbody.innerHTML = `<tr><td colspan="9" class="table-empty">暂无商品排行数据</td></tr>`;
         return;
@@ -851,6 +1138,10 @@ function renderRankingTable(rows) {
 
 function animateMetric(id, targetValue, formatter) {
     const element = document.getElementById(id);
+    if (!element) {
+        return;
+    }
+
     const startValue = Number(element.dataset.rawValue || 0);
     const endValue = Number(targetValue || 0);
     const duration = 700;
@@ -885,24 +1176,39 @@ function updateLastUpdated(value) {
 
 function updateStatus(type, text) {
     const element = document.getElementById("apiStatus");
+    if (!element) {
+        return;
+    }
+
     element.className = `status-pill status-pill--${type}`;
     element.textContent = text;
 }
 
 function showNotice(message) {
     const notice = document.getElementById("dashboardNotice");
+    if (!notice) {
+        return;
+    }
+
     notice.hidden = false;
     notice.textContent = message;
 }
 
 function hideNotice() {
     const notice = document.getElementById("dashboardNotice");
+    if (!notice) {
+        return;
+    }
+
     notice.hidden = true;
     notice.textContent = "";
 }
 
 function setText(id, value) {
-    document.getElementById(id).textContent = value;
+    const element = document.getElementById(id);
+    if (element) {
+        element.textContent = value;
+    }
 }
 
 function formatInteger(value) {

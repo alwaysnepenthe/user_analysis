@@ -9,7 +9,19 @@ from sqlalchemy.orm import Session
 from .analytics import AnalysisResult, CsvAnalyticsProcessor
 from .config import Settings, get_settings
 from .database import SessionLocal, create_tables
-from .models import AnalysisRun, DailyMetric, HourlyMetric, ItemMetric, OnlineUserSnapshot, UserSegmentMetric
+from .models import (
+    AnalysisRun,
+    DailyMetric,
+    DecisionFunnelStep,
+    DecisionInsight,
+    DecisionItemOpportunity,
+    DecisionItemOpportunityExample,
+    DecisionUserOperation,
+    HourlyMetric,
+    ItemMetric,
+    OnlineUserSnapshot,
+    UserSegmentMetric,
+)
 
 
 class AnalyticsPipelineService:
@@ -78,6 +90,31 @@ class AnalyticsPipelineService:
             session,
             UserSegmentMetric,
             [{**row, "run_id": run.id} for row in result.user_segments],
+        )
+        self._bulk_insert(
+            session,
+            DecisionFunnelStep,
+            [{**row, "run_id": run.id} for row in result.decision_funnel_steps],
+        )
+        self._bulk_insert(
+            session,
+            DecisionItemOpportunity,
+            [{**row, "run_id": run.id} for row in result.decision_item_opportunities],
+        )
+        self._bulk_insert(
+            session,
+            DecisionItemOpportunityExample,
+            [{**row, "run_id": run.id} for row in result.decision_item_opportunity_examples],
+        )
+        self._bulk_insert(
+            session,
+            DecisionUserOperation,
+            [{**row, "run_id": run.id} for row in result.decision_user_operations],
+        )
+        self._bulk_insert(
+            session,
+            DecisionInsight,
+            [{**row, "run_id": run.id} for row in result.decision_insights],
         )
 
         session.refresh(run)

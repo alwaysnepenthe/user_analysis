@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 
 from .config import Settings, get_settings
+from .decisions import DecisionDashboardService
 from .database import create_tables, get_session
 from .explanations import AnalyticsExplanationService, build_glossary_terms
 from .service import AnalyticsPipelineService, AnalyticsQueryService
@@ -39,7 +40,10 @@ def health() -> dict[str, str]:
 
 @app.post(f"{settings.api_prefix}/pipeline/run")
 def run_pipeline(app_settings: Settings = Depends(get_settings)) -> dict:
-    return AnalyticsPipelineService(app_settings).run()
+    try:
+        return AnalyticsPipelineService(app_settings).run()
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 
 @app.get(f"{settings.api_prefix}/overview")
@@ -105,6 +109,11 @@ def get_dashboard_insights(
         behavior_type=behavior_type,
         limit=limit,
     )
+
+
+@app.get(f"{settings.api_prefix}/decisions/dashboard")
+def get_dashboard_decisions(session: Session = Depends(get_session)) -> dict[str, dict]:
+    return DecisionDashboardService(session).get_dashboard_decisions()
 
 
 def run() -> None:

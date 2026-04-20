@@ -1,0 +1,5 @@
+[console_scripts]
+user-analysis-api = backend.main:run
+user-analysis-collector = backend.collector:main
+user-analysis-processor = backend.processor:main
+user-analysis-sync = backend.cli:main

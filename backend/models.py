@@ -2,7 +2,18 @@ from __future__ import annotations
 
 from datetime import date, datetime
 
-from sqlalchemy import BigInteger, Date, DateTime, Float, ForeignKey, Integer, String, UniqueConstraint, func
+from sqlalchemy import (
+    BigInteger,
+    Date,
+    DateTime,
+    Float,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .database import Base
@@ -43,6 +54,21 @@ class AnalysisRun(Base):
         back_populates="run", cascade="all, delete-orphan"
     )
     user_segments: Mapped[list["UserSegmentMetric"]] = relationship(
+        back_populates="run", cascade="all, delete-orphan"
+    )
+    decision_funnel_steps: Mapped[list["DecisionFunnelStep"]] = relationship(
+        back_populates="run", cascade="all, delete-orphan"
+    )
+    decision_item_opportunities: Mapped[list["DecisionItemOpportunity"]] = relationship(
+        back_populates="run", cascade="all, delete-orphan"
+    )
+    decision_item_opportunity_examples: Mapped[list["DecisionItemOpportunityExample"]] = relationship(
+        back_populates="run", cascade="all, delete-orphan"
+    )
+    decision_user_operations: Mapped[list["DecisionUserOperation"]] = relationship(
+        back_populates="run", cascade="all, delete-orphan"
+    )
+    decision_insights: Mapped[list["DecisionInsight"]] = relationship(
         back_populates="run", cascade="all, delete-orphan"
     )
 
@@ -133,3 +159,108 @@ class UserSegmentMetric(Base):
     avg_frequency: Mapped[float] = mapped_column(Float, default=0.0)
 
     run: Mapped["AnalysisRun"] = relationship(back_populates="user_segments")
+
+
+class DecisionFunnelStep(Base):
+    __tablename__ = "decision_funnel_steps"
+    __table_args__ = (
+        UniqueConstraint("run_id", "step_key", name="uq_decision_funnel_steps_run_key"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    run_id: Mapped[int] = mapped_column(ForeignKey("analysis_runs.id", ondelete="CASCADE"))
+    step_key: Mapped[str] = mapped_column(String(32))
+    step_label: Mapped[str] = mapped_column(String(64))
+    step_order: Mapped[int] = mapped_column(Integer)
+    description: Mapped[str] = mapped_column(Text)
+    value: Mapped[int] = mapped_column(BigInteger, default=0)
+    from_previous_rate: Mapped[float] = mapped_column(Float, default=0.0)
+    from_start_rate: Mapped[float] = mapped_column(Float, default=0.0)
+    dropoff_count: Mapped[int] = mapped_column(BigInteger, default=0)
+
+    run: Mapped["AnalysisRun"] = relationship(back_populates="decision_funnel_steps")
+
+
+class DecisionItemOpportunity(Base):
+    __tablename__ = "decision_item_opportunities"
+    __table_args__ = (
+        UniqueConstraint("run_id", "opportunity_key", name="uq_decision_item_opportunities_run_key"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    run_id: Mapped[int] = mapped_column(ForeignKey("analysis_runs.id", ondelete="CASCADE"))
+    opportunity_key: Mapped[str] = mapped_column(String(32))
+    label: Mapped[str] = mapped_column(String(64))
+    color: Mapped[str] = mapped_column(String(16))
+    description: Mapped[str] = mapped_column(Text)
+    action_hint: Mapped[str] = mapped_column(Text)
+    item_count: Mapped[int] = mapped_column(BigInteger, default=0)
+    avg_conversion_rate: Mapped[float] = mapped_column(Float, default=0.0)
+
+    run: Mapped["AnalysisRun"] = relationship(back_populates="decision_item_opportunities")
+
+
+class DecisionItemOpportunityExample(Base):
+    __tablename__ = "decision_item_opportunity_examples"
+    __table_args__ = (
+        UniqueConstraint(
+            "run_id",
+            "opportunity_key",
+            "rank",
+            name="uq_decision_item_opportunity_examples_run_key_rank",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    run_id: Mapped[int] = mapped_column(ForeignKey("analysis_runs.id", ondelete="CASCADE"))
+    opportunity_key: Mapped[str] = mapped_column(String(32))
+    rank: Mapped[int] = mapped_column(Integer)
+    item_id: Mapped[int] = mapped_column(BigInteger)
+    item_category_id: Mapped[int] = mapped_column(BigInteger)
+    pv_count: Mapped[int] = mapped_column(BigInteger, default=0)
+    fav_count: Mapped[int] = mapped_column(BigInteger, default=0)
+    cart_count: Mapped[int] = mapped_column(BigInteger, default=0)
+    buy_count: Mapped[int] = mapped_column(BigInteger, default=0)
+    conversion_rate: Mapped[float] = mapped_column(Float, default=0.0)
+
+    run: Mapped["AnalysisRun"] = relationship(back_populates="decision_item_opportunity_examples")
+
+
+class DecisionUserOperation(Base):
+    __tablename__ = "decision_user_operations"
+    __table_args__ = (
+        UniqueConstraint("run_id", "operation_key", name="uq_decision_user_operations_run_key"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    run_id: Mapped[int] = mapped_column(ForeignKey("analysis_runs.id", ondelete="CASCADE"))
+    operation_key: Mapped[str] = mapped_column(String(32))
+    label: Mapped[str] = mapped_column(String(64))
+    color: Mapped[str] = mapped_column(String(16))
+    priority: Mapped[str] = mapped_column(String(32))
+    description: Mapped[str] = mapped_column(Text)
+    action_hint: Mapped[str] = mapped_column(Text)
+    source_segment_name: Mapped[str] = mapped_column(String(64))
+    user_count: Mapped[int] = mapped_column(BigInteger, default=0)
+    user_share: Mapped[float] = mapped_column(Float, default=0.0)
+    avg_recency_days: Mapped[float] = mapped_column(Float, default=0.0)
+    avg_frequency: Mapped[float] = mapped_column(Float, default=0.0)
+
+    run: Mapped["AnalysisRun"] = relationship(back_populates="decision_user_operations")
+
+
+class DecisionInsight(Base):
+    __tablename__ = "decision_insights"
+    __table_args__ = (
+        UniqueConstraint("run_id", "section_key", name="uq_decision_insights_run_section"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    run_id: Mapped[int] = mapped_column(ForeignKey("analysis_runs.id", ondelete="CASCADE"))
+    section_key: Mapped[str] = mapped_column(String(32))
+    title: Mapped[str] = mapped_column(String(128))
+    focus: Mapped[str] = mapped_column(Text)
+    observation: Mapped[str] = mapped_column(Text)
+    action: Mapped[str] = mapped_column(Text)
+
+    run: Mapped["AnalysisRun"] = relationship(back_populates="decision_insights")
