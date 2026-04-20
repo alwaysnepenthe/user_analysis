@@ -8,7 +8,7 @@
 <script src="js/echarts.min.js"></script>
 <script src="js/dashboard.js" defer></script>
 </head>
-<body data-api-origin="">
+<body data-api-origin="" data-active-page="sales">
 <div class="page-backdrop"></div>
 <div class="app-shell">
     <header class="topbar reveal">
@@ -20,11 +20,9 @@
             </div>
         </div>
 
-        <nav class="topnav">
-            <a href="#overviewSection">总览</a>
-            <a href="#trendsSection">趋势</a>
-            <a href="#segmentsSection">分群</a>
-            <a href="#rankingSection">排行</a>
+        <nav class="topnav" aria-label="分析页面切换">
+            <button class="topnav__button is-active" type="button" data-page-target="sales" aria-pressed="true">销售数据分析</button>
+            <button class="topnav__button" type="button" data-page-target="user" aria-pressed="false">用户数据分析</button>
         </nav>
 
         <div class="topbar-actions">
@@ -122,15 +120,24 @@
 
             <div class="metric-ribbon section-card">
                 <div class="metric-ribbon__item">
-                    <span>支付转化率</span>
+                    <div class="metric-ribbon__label">
+                        <span>访客支付转化率</span>
+                        <button class="term-help" type="button" data-term="payment_rate" aria-label="查看访客支付转化率定义">?</button>
+                    </div>
                     <strong id="paymentRate">--</strong>
                 </div>
                 <div class="metric-ribbon__item">
-                    <span>人均浏览次数</span>
+                    <div class="metric-ribbon__label">
+                        <span>人均浏览次数</span>
+                        <button class="term-help" type="button" data-term="avg_pv_per_user" aria-label="查看人均浏览次数定义">?</button>
+                    </div>
                     <strong id="avgPvPerUser">--</strong>
                 </div>
                 <div class="metric-ribbon__item">
-                    <span>人均购买次数</span>
+                    <div class="metric-ribbon__label">
+                        <span>人均购买次数</span>
+                        <button class="term-help" type="button" data-term="avg_buy_per_user" aria-label="查看人均购买次数定义">?</button>
+                    </div>
                     <strong id="avgBuyPerUser">--</strong>
                 </div>
                 <div class="metric-ribbon__item">
@@ -142,97 +149,142 @@
                     <strong id="sourceFileValue">--</strong>
                 </div>
             </div>
+
+            <div id="overviewInsight" class="section-card insight-shell">
+                <div class="insight-shell__loading">正在加载核心指标解析...</div>
+            </div>
         </section>
 
-        <section id="trendsSection" class="panel-grid reveal">
-            <article class="panel panel--wide">
-                <div class="panel-head">
-                    <div>
-                        <span class="section-eyebrow">核心趋势区</span>
-                        <h3>每日流量与成交趋势</h3>
+        <section id="salesPage" class="dashboard-page" data-page="sales">
+            <section id="salesTrendsSection" class="panel-grid panel-grid--sales reveal">
+                <article id="dailySection" class="panel panel--sales-main">
+                    <div class="panel-head">
+                        <div>
+                            <span class="section-eyebrow">核心趋势区</span>
+                            <h3>每日流量与成交规模</h3>
+                        </div>
+                        <p id="dailyTrendSummary">按天观察浏览、访客和购买次数的规模变化，先看流量与成交是否同步增长</p>
                     </div>
-                    <p id="dailyTrendSummary">按天观察浏览、访客、购买和支付转化率的变化节奏</p>
-                </div>
-                <div id="dailyTrendChart" class="chart chart--xl"></div>
-            </article>
+                    <div id="dailyTrendChart" class="chart chart--xl"></div>
+                    <div id="dailyInsight" class="insight-shell insight-shell--panel">
+                        <div class="insight-shell__loading">正在加载每日趋势解析...</div>
+                    </div>
+                </article>
 
-            <article class="panel">
-                <div class="panel-head">
-                    <div>
-                        <span class="section-eyebrow">在线监控</span>
-                        <h3>在线用户趋势</h3>
+                <article id="conversionSection" class="panel panel--sales-side">
+                    <div class="panel-head panel-head--stacked">
+                        <div>
+                            <span class="section-eyebrow">转化分析</span>
+                            <h3>支付用户、独立访客与访客支付转化率</h3>
+                        </div>
+                        <p>同时展示分子、分母和结果，清楚说明访客支付转化率的计算口径</p>
                     </div>
-                    <p>按分钟回放最近时间窗的活跃用户数</p>
-                </div>
-                <div id="onlineTrendChart" class="chart chart--md"></div>
-                <div class="panel-stat">
-                    <span>最近快照</span>
-                    <strong id="onlineLatestTime">--</strong>
-                </div>
-            </article>
+                    <div id="dailyConversionChart" class="chart chart--conversion"></div>
+                    <div id="dailyConversionInsight" class="insight-shell insight-shell--panel">
+                        <div class="insight-shell__loading">正在加载转化分析解析...</div>
+                    </div>
+                </article>
+            </section>
 
-            <article id="hourlySection" class="panel panel--wide">
-                <div class="panel-head">
+            <section id="rankingSection" class="panel panel--table reveal">
+                <div class="panel-head panel-head--table">
                     <div>
-                        <span class="section-eyebrow">小时模式</span>
-                        <h3>小时级访问热力</h3>
+                        <span class="section-eyebrow">商品排行区</span>
+                        <h3 id="rankingTitle">商品热度排行</h3>
                     </div>
-                    <p>识别流量高峰与成交高峰的错位情况</p>
-                </div>
-                <div id="hourlyTrendChart" class="chart chart--lg"></div>
-            </article>
-
-            <article id="segmentsSection" class="panel">
-                <div class="panel-head">
-                    <div>
-                        <span class="section-eyebrow">分群洞察区</span>
-                        <h3>用户分群与价值洞察</h3>
-                    </div>
-                    <p>基于 RFM 汇总结果，观察用户价值结构与活跃程度</p>
+                    <p id="rankingSummary">按所选行为维度展示商品热度，并同时给出完整行为结果</p>
                 </div>
 
-                <div class="segment-layout">
-                    <div id="segmentChart" class="chart chart--segment"></div>
-                    <div id="segmentList" class="segment-list"></div>
+                <div class="table-shell">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>排名</th>
+                                <th>商品 ID</th>
+                                <th>类目 ID</th>
+                                <th id="metricColumnTitle">当前指标</th>
+                                <th>浏览</th>
+                                <th>收藏</th>
+                                <th>加购</th>
+                                <th>购买</th>
+                                <th>最后活跃时间</th>
+                            </tr>
+                        </thead>
+                        <tbody id="rankingTableBody">
+                            <tr>
+                                <td colspan="9" class="table-empty">正在加载商品排行数据...</td>
+                            </tr>
+                        </tbody>
+                    </table>
                 </div>
-            </article>
+
+                <div id="rankingInsight" class="insight-shell insight-shell--panel insight-shell--table">
+                    <div class="insight-shell__loading">正在加载商品榜单解析...</div>
+                </div>
+            </section>
         </section>
 
-        <section id="rankingSection" class="panel panel--table reveal">
-            <div class="panel-head panel-head--table">
-                <div>
-                    <span class="section-eyebrow">商品排行区</span>
-                    <h3 id="rankingTitle">商品热度排行</h3>
-                </div>
-                <p id="rankingSummary">按所选行为维度展示商品热度，并同时给出完整行为结构</p>
-            </div>
+        <section id="userPage" class="dashboard-page" data-page="user">
+            <section id="userTrendsSection" class="panel-grid panel-grid--user reveal">
+                <article id="onlineSection" class="panel">
+                    <div class="panel-head">
+                        <div>
+                            <span class="section-eyebrow">在线监控</span>
+                            <h3>在线用户趋势</h3>
+                        </div>
+                        <p>按分钟回放最近时间窗的活跃用户数</p>
+                    </div>
+                    <div id="onlineTrendChart" class="chart chart--md"></div>
+                    <div id="onlineInsight" class="insight-shell insight-shell--panel">
+                        <div class="insight-shell__loading">正在加载在线活跃解析...</div>
+                    </div>
+                    <div class="panel-stat">
+                        <span>最近快照</span>
+                        <strong id="onlineLatestTime">--</strong>
+                    </div>
+                </article>
 
-            <div class="table-shell">
-                <table class="data-table">
-                    <thead>
-                        <tr>
-                            <th>排名</th>
-                            <th>商品 ID</th>
-                            <th>类目 ID</th>
-                            <th id="metricColumnTitle">当前指标</th>
-                            <th>浏览</th>
-                            <th>收藏</th>
-                            <th>加购</th>
-                            <th>购买</th>
-                            <th>最后活跃时间</th>
-                        </tr>
-                    </thead>
-                    <tbody id="rankingTableBody">
-                        <tr>
-                            <td colspan="9" class="table-empty">正在加载商品排行数据...</td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
+                <article id="hourlySection" class="panel">
+                    <div class="panel-head">
+                        <div>
+                            <span class="section-eyebrow">小时模式</span>
+                            <h3>小时级访问热力</h3>
+                        </div>
+                        <p>识别流量高峰与成交高峰的错位情况</p>
+                    </div>
+                    <div id="hourlyTrendChart" class="chart chart--lg"></div>
+                    <div id="hourlyInsight" class="insight-shell insight-shell--panel">
+                        <div class="insight-shell__loading">正在加载小时趋势解析...</div>
+                    </div>
+                </article>
+
+                <article id="segmentsSection" class="panel panel--full">
+                    <div class="panel-head">
+                        <div>
+                            <span class="section-eyebrow">分群洞察区</span>
+                            <div class="title-with-help">
+                                <h3>用户分群与价值洞察</h3>
+                                <button class="term-help term-help--pill" type="button" data-term="rfm" aria-label="查看 RFM 分群定义">RFM</button>
+                            </div>
+                        </div>
+                        <p>基于 RFM 汇总结果，观察用户价值结构与活跃程度</p>
+                    </div>
+
+                    <div class="segment-layout">
+                        <div id="segmentChart" class="chart chart--segment"></div>
+                        <div id="segmentList" class="segment-list"></div>
+                    </div>
+
+                    <div id="segmentsInsight" class="insight-shell insight-shell--panel">
+                        <div class="insight-shell__loading">正在加载分群解析...</div>
+                    </div>
+                </article>
+            </section>
         </section>
 
         <div id="dashboardNotice" class="dashboard-notice" hidden></div>
     </main>
 </div>
+<div id="termTooltip" class="term-tooltip" role="tooltip" hidden></div>
 </body>
 </html>

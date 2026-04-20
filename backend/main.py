@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from .config import Settings, get_settings
 from .database import create_tables, get_session
+from .explanations import AnalyticsExplanationService, build_glossary_terms
 from .service import AnalyticsPipelineService, AnalyticsQueryService
 
 
@@ -87,6 +88,23 @@ def get_online_timeline(
 @app.get(f"{settings.api_prefix}/segments")
 def get_user_segments(session: Session = Depends(get_session)) -> list[dict]:
     return AnalyticsQueryService(session).get_user_segments()
+
+
+@app.get(f"{settings.api_prefix}/glossary")
+def get_glossary() -> dict[str, list[dict[str, str]]]:
+    return {"terms": build_glossary_terms()}
+
+
+@app.get(f"{settings.api_prefix}/insights/dashboard")
+def get_dashboard_insights(
+    behavior_type: str = Query(default="pv", pattern="^(pv|fav|cart|buy)$"),
+    limit: int = Query(default=10, ge=1, le=100),
+    session: Session = Depends(get_session),
+) -> dict[str, dict]:
+    return AnalyticsExplanationService(session).get_dashboard_insights(
+        behavior_type=behavior_type,
+        limit=limit,
+    )
 
 
 def run() -> None:

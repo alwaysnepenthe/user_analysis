@@ -1,9 +1,15 @@
 const state = {
     apiRoot: "",
+    activePage: "sales",
     behaviorType: "pv",
     limit: 10,
     charts: {},
+    glossaryLoaded: false,
+    glossaryByKey: {},
+    glossaryByLabel: {},
+    insightCollapsed: {},
     retryTimer: null,
+    tooltipElement: null,
 };
 
 const behaviorLabels = {
@@ -17,15 +23,15 @@ const chartPalette = ["#2878ff", "#16b5d5", "#1e9f8a", "#ef7d32", "#d99c21", "#3
 
 document.addEventListener("DOMContentLoaded", () => {
     initCharts();
+    initTermTooltip();
     bindEvents();
     loadDashboard();
-    window.addEventListener("resize", () => {
-        Object.values(state.charts).forEach((chart) => chart && chart.resize());
-    });
+    window.addEventListener("resize", resizeCharts);
 });
 
 function initCharts() {
     state.charts.daily = echarts.init(document.getElementById("dailyTrendChart"));
+    state.charts.dailyConversion = echarts.init(document.getElementById("dailyConversionChart"));
     state.charts.hourly = echarts.init(document.getElementById("hourlyTrendChart"));
     state.charts.online = echarts.init(document.getElementById("onlineTrendChart"));
     state.charts.segment = echarts.init(document.getElementById("segmentChart"));
@@ -33,8 +39,13 @@ function initCharts() {
 
 function bindEvents() {
     const limitFilter = document.getElementById("limitFilter");
+    const topnav = document.querySelector(".topnav");
 
     document.getElementById("refreshButton").addEventListener("click", () => loadDashboard(true));
+    document.addEventListener("click", handleInsightToggleClick);
+    if (topnav) {
+        topnav.addEventListener("click", handlePageSwitchClick);
+    }
     document.getElementById("behaviorFilter").addEventListener("click", (event) => {
         const button = event.target.closest(".filter-pill");
         if (!button) {
@@ -66,6 +77,172 @@ function bindEvents() {
     syncBehaviorFilter();
     syncLimitSelect();
     renderRankingHeading();
+    setActivePage(state.activePage, { resizeCharts: true });
+}
+
+function handlePageSwitchClick(event) {
+    const button = event.target.closest(".topnav__button");
+    if (!button) {
+        return;
+    }
+
+    const nextPage = button.dataset.pageTarget;
+    if (!nextPage || nextPage === state.activePage) {
+        return;
+    }
+
+    setActivePage(nextPage, { resizeCharts: true });
+}
+
+function setActivePage(page, options = {}) {
+    const { resizeCharts: shouldResize = false } = options;
+    const pages = document.querySelectorAll(".dashboard-page");
+    const nextPage = page === "user" ? "user" : "sales";
+
+    state.activePage = nextPage;
+    document.body.dataset.activePage = nextPage;
+
+    pages.forEach((pageElement) => {
+        pageElement.hidden = pageElement.dataset.page !== nextPage;
+    });
+
+    syncPageSwitchButtons();
+
+    if (shouldResize) {
+        requestAnimationFrame(() => {
+            resizeCharts();
+            window.setTimeout(resizeCharts, 120);
+        });
+    }
+}
+
+function syncPageSwitchButtons() {
+    const buttons = document.querySelectorAll(".topnav__button");
+    buttons.forEach((button) => {
+        const isActive = button.dataset.pageTarget === state.activePage;
+        button.classList.toggle("is-active", isActive);
+        button.setAttribute("aria-pressed", String(isActive));
+    });
+}
+
+function resizeCharts() {
+    Object.values(state.charts).forEach((chart) => chart && chart.resize());
+}
+
+function initTermTooltip() {
+    state.tooltipElement = document.getElementById("termTooltip");
+    document.addEventListener("mouseover", handleTermMouseOver);
+    document.addEventListener("mouseout", handleTermMouseOut);
+    document.addEventListener("focusin", handleTermFocusIn);
+    document.addEventListener("focusout", handleTermFocusOut);
+}
+
+function handleInsightToggleClick(event) {
+    const trigger = event.target.closest(".insight-toggle");
+    if (!trigger) {
+        return;
+    }
+
+    const containerId = trigger.dataset.insightTarget;
+    if (!containerId) {
+        return;
+    }
+
+    state.insightCollapsed[containerId] = !state.insightCollapsed[containerId];
+    applyInsightCollapseState(containerId);
+}
+
+function handleTermMouseOver(event) {
+    const trigger = event.target.closest(".term-help");
+    if (!trigger) {
+        return;
+    }
+
+    showTermTooltip(trigger);
+}
+
+function handleTermMouseOut(event) {
+    const trigger = event.target.closest(".term-help");
+    if (!trigger) {
+        return;
+    }
+
+    const nextTarget = event.relatedTarget;
+    if (nextTarget && trigger.contains(nextTarget)) {
+        return;
+    }
+
+    hideTermTooltip();
+}
+
+function handleTermFocusIn(event) {
+    const trigger = event.target.closest(".term-help");
+    if (!trigger) {
+        return;
+    }
+
+    showTermTooltip(trigger);
+}
+
+function handleTermFocusOut(event) {
+    const trigger = event.target.closest(".term-help");
+    if (!trigger) {
+        return;
+    }
+
+    const nextTarget = event.relatedTarget;
+    if (nextTarget && trigger.contains(nextTarget)) {
+        return;
+    }
+
+    hideTermTooltip();
+}
+
+function showTermTooltip(trigger) {
+    const tooltip = state.tooltipElement;
+    if (!tooltip) {
+        return;
+    }
+
+    const term = getGlossaryTerm(trigger.dataset.term);
+    if (!term) {
+        hideTermTooltip();
+        return;
+    }
+
+    tooltip.innerHTML = `
+        <strong class="term-tooltip__title">${escapeHtml(term.label)}</strong>
+        <p class="term-tooltip__body">${escapeHtml(term.definition)}</p>
+        <p class="term-tooltip__meta">${escapeHtml(term.business_meaning || "")}</p>
+    `;
+    tooltip.hidden = false;
+
+    const rect = trigger.getBoundingClientRect();
+    const tooltipWidth = tooltip.offsetWidth;
+    const tooltipHeight = tooltip.offsetHeight;
+    const margin = 12;
+    const left = Math.min(
+        Math.max(rect.left + rect.width / 2 - tooltipWidth / 2, margin),
+        window.innerWidth - tooltipWidth - margin,
+    );
+    const preferredTop = rect.bottom + 10;
+    const fallbackTop = rect.top - tooltipHeight - 10;
+    const top = preferredTop + tooltipHeight <= window.innerHeight - margin
+        ? preferredTop
+        : Math.max(fallbackTop, margin);
+
+    tooltip.style.left = `${left}px`;
+    tooltip.style.top = `${top}px`;
+}
+
+function hideTermTooltip() {
+    const tooltip = state.tooltipElement;
+    if (!tooltip) {
+        return;
+    }
+
+    tooltip.hidden = true;
+    tooltip.innerHTML = "";
 }
 
 async function loadDashboard(forceRefresh = false) {
@@ -80,6 +257,7 @@ async function loadDashboard(forceRefresh = false) {
     try {
         state.apiRoot = state.apiRoot || await resolveApiRoot();
         updateApiBaseDisplay();
+        await loadGlossary();
 
         const [overview, daily, hourly, segments, onlineTimeline, onlineLatest] = await Promise.all([
             apiGet("/overview"),
@@ -92,10 +270,13 @@ async function loadDashboard(forceRefresh = false) {
 
         renderOverview(overview, onlineLatest);
         renderDailyChart(daily);
+        renderDailyConversionChart(daily);
         renderHourlyChart(hourly);
         renderOnlineChart(onlineTimeline);
         renderSegments(segments);
-        await loadRanking();
+        renderInsightLoadingState();
+        await loadRanking({ refreshInsights: false });
+        await loadInsights();
         updateLastUpdated(overview.completed_at || new Date().toISOString());
         updateStatus("success", "数据已同步");
     } catch (error) {
@@ -113,11 +294,16 @@ async function loadDashboard(forceRefresh = false) {
     }
 }
 
-async function loadRanking() {
+async function loadRanking(options = {}) {
+    const { refreshInsights = true } = options;
+
     try {
         renderRankingHeading();
         const items = await apiGet(`/items/top?behavior_type=${state.behaviorType}&limit=${state.limit}`);
         renderRankingTable(items);
+        if (refreshInsights) {
+            await loadInsights();
+        }
     } catch (error) {
         console.error(error);
         renderRankingTable([]);
@@ -169,6 +355,76 @@ async function apiGet(path) {
     return response.json();
 }
 
+async function loadGlossary() {
+    if (state.glossaryLoaded) {
+        return;
+    }
+
+    try {
+        const payload = await apiGet("/glossary");
+        const terms = Array.isArray(payload) ? payload : payload.terms;
+        const glossaryByKey = {};
+        const glossaryByLabel = {};
+
+        (terms || []).forEach((term) => {
+            if (!term || !term.key) {
+                return;
+            }
+
+            glossaryByKey[term.key] = term;
+            glossaryByLabel[term.label] = term;
+        });
+
+        state.glossaryByKey = glossaryByKey;
+        state.glossaryByLabel = glossaryByLabel;
+        state.glossaryLoaded = true;
+    } catch (error) {
+        console.warn("failed to load glossary", error);
+    }
+}
+
+async function loadInsights() {
+    try {
+        const payload = await apiGet(`/insights/dashboard?behavior_type=${state.behaviorType}&limit=${state.limit}`);
+        renderInsights(payload);
+    } catch (error) {
+        console.warn("failed to load insights", error);
+        renderInsightErrorState();
+    }
+}
+
+function renderInsightLoadingState() {
+    const loadingCopy = {
+        overviewInsight: "正在加载核心指标解析...",
+        dailyInsight: "正在加载每日趋势解析...",
+        dailyConversionInsight: "正在加载转化分析解析...",
+        hourlyInsight: "正在加载小时趋势解析...",
+        onlineInsight: "正在加载在线活跃解析...",
+        segmentsInsight: "正在加载分群解析...",
+        rankingInsight: "正在加载商品榜单解析...",
+    };
+
+    Object.entries(loadingCopy).forEach(([id, text]) => {
+        const element = document.getElementById(id);
+        if (element) {
+            element.innerHTML = `<div class="insight-shell__loading">${escapeHtml(text)}</div>`;
+        }
+    });
+}
+
+function renderInsightErrorState() {
+    const message = "暂时无法生成解析内容，稍后会在数据可用后自动恢复。";
+    [
+        "overviewInsight",
+        "dailyInsight",
+        "dailyConversionInsight",
+        "hourlyInsight",
+        "onlineInsight",
+        "segmentsInsight",
+        "rankingInsight",
+    ].forEach((id) => renderInsight(id, null, message));
+}
+
 function renderOverview(overview, onlineLatest) {
     setText("analysisPeriod", `${overview.analysis_start} 至 ${overview.analysis_end} · 数据文件 ${overview.source_file}`);
     setText("overviewSummary", `总事件 ${formatInteger(overview.total_events)} 次，支付用户 ${formatInteger(overview.total_buy_users)} 人`);
@@ -189,9 +445,77 @@ function renderOverview(overview, onlineLatest) {
     setText("onlineLatestTime", formatDateTime(onlineLatest.snapshot_time));
 }
 
+function renderInsights(payload) {
+    renderInsight("overviewInsight", payload && payload.overview);
+    renderInsight("dailyInsight", payload && payload.daily);
+    renderInsight("dailyConversionInsight", payload && payload.daily_conversion);
+    renderInsight("hourlyInsight", payload && payload.hourly);
+    renderInsight("onlineInsight", payload && payload.online);
+    renderInsight("segmentsInsight", payload && payload.segments);
+    renderInsight("rankingInsight", payload && payload.ranking);
+}
+
+function renderInsight(containerId, insight, fallbackText = "当前暂无可展示的解析内容。") {
+    const container = document.getElementById(containerId);
+    if (!container) {
+        return;
+    }
+
+    if (!insight || !Array.isArray(insight.sections) || !insight.sections.length) {
+        container.innerHTML = `<div class="insight-shell__loading">${escapeHtml(fallbackText)}</div>`;
+        return;
+    }
+
+    const isCollapsed = Boolean(state.insightCollapsed[containerId]);
+
+    container.innerHTML = `
+        <div class="insight-block${isCollapsed ? " is-collapsed" : ""}">
+            <div class="insight-block__head">
+                <div>
+                    <strong class="insight-block__title">${escapeHtml(insight.title || "解析")}</strong>
+                </div>
+                <button
+                    class="insight-toggle"
+                    type="button"
+                    data-insight-target="${escapeHtml(containerId)}"
+                    aria-expanded="${String(!isCollapsed)}"
+                >
+                    ${isCollapsed ? "展开解析" : "收起解析"}
+                </button>
+            </div>
+            <div class="insight-block__summary">
+                ${insight.sections.map((section) => `
+                    <div class="insight-block__line">
+                        <strong class="insight-block__segment-label">${escapeHtml(section.label || "")}：</strong>
+                        <span class="insight-block__segment-text">${escapeHtml(section.text || "")}</span>
+                    </div>
+                `).join("")}
+            </div>
+        </div>
+    `;
+}
+
+function applyInsightCollapseState(containerId) {
+    const container = document.getElementById(containerId);
+    if (!container) {
+        return;
+    }
+
+    const block = container.querySelector(".insight-block");
+    const toggle = container.querySelector(".insight-toggle");
+    if (!block || !toggle) {
+        return;
+    }
+
+    const isCollapsed = Boolean(state.insightCollapsed[containerId]);
+    block.classList.toggle("is-collapsed", isCollapsed);
+    toggle.textContent = isCollapsed ? "展开解析" : "收起解析";
+    toggle.setAttribute("aria-expanded", String(!isCollapsed));
+}
+
 function renderDailyChart(rows) {
     state.charts.daily.setOption({
-        color: [chartPalette[0], chartPalette[5], chartPalette[3], chartPalette[4]],
+        color: [chartPalette[0], chartPalette[5], chartPalette[3]],
         animationDuration: 700,
         tooltip: { trigger: "axis" },
         legend: {
@@ -205,20 +529,12 @@ function renderDailyChart(rows) {
             axisLine: { lineStyle: { color: "#9ab0c3" } },
             axisLabel: { color: "#547089" },
         },
-        yAxis: [
-            {
-                type: "value",
-                name: "访问 / 成交",
-                axisLabel: { color: "#547089", margin: 12 },
-                splitLine: { lineStyle: { color: "rgba(58, 94, 126, 0.14)" } },
-            },
-            {
-                type: "value",
-                name: "支付转化率",
-                axisLabel: { color: "#547089", formatter: "{value}%", margin: 12 },
-                splitLine: { show: false },
-            },
-        ],
+        yAxis: {
+            type: "value",
+            name: "流量 / 成交次数",
+            axisLabel: { color: "#547089", margin: 12 },
+            splitLine: { lineStyle: { color: "rgba(58, 94, 126, 0.14)" } },
+        },
         series: [
             {
                 name: "浏览次数",
@@ -247,12 +563,61 @@ function renderDailyChart(rows) {
                 data: rows.map((row) => row.buy_count),
                 itemStyle: { borderRadius: [8, 8, 0, 0] },
             },
+        ],
+    });
+}
+
+function renderDailyConversionChart(rows) {
+    state.charts.dailyConversion.setOption({
+        color: [chartPalette[5], chartPalette[4], chartPalette[2]],
+        animationDuration: 700,
+        tooltip: { trigger: "axis" },
+        legend: {
+            top: 0,
+            textStyle: { color: "#547089", fontWeight: 600 },
+        },
+        grid: { left: 58, right: 70, top: 44, bottom: 32, containLabel: true },
+        xAxis: {
+            type: "category",
+            data: rows.map((row) => row.stat_date),
+            axisLine: { lineStyle: { color: "#9ab0c3" } },
+            axisLabel: { color: "#547089" },
+        },
+        yAxis: [
             {
-                name: "支付转化率",
+                type: "value",
+                name: "用户数",
+                axisLabel: { color: "#547089", margin: 12 },
+                splitLine: { lineStyle: { color: "rgba(58, 94, 126, 0.14)" } },
+            },
+            {
+                type: "value",
+                name: "访客支付转化率",
+                axisLabel: { color: "#547089", formatter: "{value}%", margin: 12 },
+                splitLine: { show: false },
+            },
+        ],
+        series: [
+            {
+                name: "独立访客数",
+                type: "bar",
+                barMaxWidth: 18,
+                data: rows.map((row) => row.uv_count),
+                itemStyle: { borderRadius: [8, 8, 0, 0] },
+            },
+            {
+                name: "支付用户数",
+                type: "bar",
+                barMaxWidth: 18,
+                data: rows.map((row) => row.buy_user_count),
+                itemStyle: { borderRadius: [8, 8, 0, 0] },
+            },
+            {
+                name: "访客支付转化率",
                 type: "line",
                 yAxisIndex: 1,
                 smooth: true,
-                symbolSize: 8,
+                symbolSize: 7,
                 data: rows.map((row) => row.payment_rate),
             },
         ],
@@ -396,7 +761,10 @@ function renderSegments(rows) {
     segmentList.innerHTML = rows.map((row) => `
         <article class="segment-item">
             <div class="segment-item__head">
-                <span class="segment-item__name">${escapeHtml(row.segment_name)}</span>
+                <div class="segment-item__title">
+                    <span class="segment-item__name">${escapeHtml(row.segment_name)}</span>
+                    ${renderGlossaryButtonByLabel(row.segment_name, "查看该分群定义")}
+                </div>
                 <strong class="segment-item__count">${formatInteger(row.user_count)}</strong>
             </div>
             <div class="segment-item__meta">
@@ -440,6 +808,23 @@ function syncLimitSelect() {
     if (label) {
         label.textContent = `Top ${state.limit}`;
     }
+}
+
+function renderGlossaryButtonByLabel(label, ariaLabel = "查看术语定义") {
+    const term = state.glossaryByLabel[label];
+    if (!term) {
+        return "";
+    }
+
+    return `<button class="term-help" type="button" data-term="${escapeHtml(term.key)}" aria-label="${escapeHtml(ariaLabel)}">?</button>`;
+}
+
+function getGlossaryTerm(termKey) {
+    if (!termKey) {
+        return null;
+    }
+
+    return state.glossaryByKey[termKey] || state.glossaryByLabel[termKey] || null;
 }
 
 function renderRankingTable(rows) {
